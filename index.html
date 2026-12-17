@@ -29,11 +29,76 @@
 <section class="section" id="faq"><div class="container"><div class="heading"><span class="eyebrow">Frequently asked questions</span><h2>Clear answers before you begin.</h2></div><div class="faq-grid"><details><summary>What types of promotions can a business request?</summary><p>Examples include product or service promotion, special offers, event awareness, local flyer distribution and approved online promotional activities. Each campaign must have a clear, lawful brief.</p></details><details><summary>How does a business get started?</summary><p>Submit an enquiry with your business details, promotional goal, target location, timing and an outline of your budget. ReachCrew can then discuss whether the requested activity is suitable and clarify the task scope.</p></details><details><summary>What kind of tasks might participants do?</summary><p>Tasks may include sharing approved content online, promoting an event, distributing flyers locally or helping a business raise awareness. Availability and requirements vary by campaign.</p></details><details><summary>How does participant payment work?</summary><p>Payment arrangements depend on the individual task. The amount, qualifying requirements, completion evidence and payment timing should be clearly agreed before work begins.</p></details><details><summary>Are tasks or earnings guaranteed?</summary><p>No. Registering interest does not guarantee selection, available tasks, sales, referrals or earnings. Never pay an upfront fee to access promotional tasks.</p></details><details><summary>How is completed work checked?</summary><p>Each task should state what evidence is required, such as a completion report, approved post link or confirmation of local distribution. Requirements should be explained before work starts.</p></details></div></div></section></main>
 <footer><div class="container footer-inner"><a class="brand" href="#top"><span class="brand-mark">R</span>ReachCrew</a><span>© <span id="year"></span> ReachCrew. Promotional tasks connecting businesses and people.</span><div class="footer-links"><a href="#businesses">For businesses</a><a href="#participants">For participants</a><a href="#how">How it works</a><a href="#faq">FAQs</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></div></div></footer>
 <script>
-document.querySelectorAll('[data-open]').forEach(button=>{
-  button.addEventListener('click',()=>{
-    const destination=button.dataset.open==='business'?'https://tally.so/r/6Dk7DO':'https://tally.so/r/7XDWX9';
-    window.open(destination,'_blank','noopener');
+const TRACKING_ENDPOINT='https://wandering-salad-8281.reachcrew-bb1.workers.dev/track';
+const TALLY_URLS={business:'https://tally.so/r/6Dk7DO',participant:'https://tally.so/r/7XDWX9'};
+async function getTrackingRef(form,page){
+  const response=await fetch(TRACKING_ENDPOINT,{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({form,page})
   });
+  if(!response.ok) throw new Error('Tracking request failed');
+  const result=await response.json();
+  if(!result.success||!result.ref) throw new Error('Tracking reference missing');
+  return result.ref;
+}
+function formUrl(form,ref){
+  const url=new URL(TALLY_URLS[form]);
+  if(ref) url.searchParams.set('ref',ref);
+  return url.toString();
+}
+document.querySelectorAll('[data-open]').forEach(button=>{
+  button.addEventListener('click',async()=>{
+    const form=button.dataset.open==='business'?'business':'participant';
+    const tab=window.open('about:blank','_blank');
+    if(!tab){window.location.href=TALLY_URLS[form];return;}
+    try{
+      const ref=await getTrackingRef(form,'homepage-cta');
+      tab.location.href=formUrl(form,ref);
+    }catch(error){
+      tab.location.href=TALLY_URLS[form];
+    }
+  });
+});
+document.querySelectorAll('.form-choice a[href*="tally.so/r/"]').forEach(link=>{
+  link.addEventListener('click',async event=>{
+    event.preventDefault();
+    const form=link.href.includes('6Dk7DO')?'business':'participant';
+    const tab=window.open('about:blank','_blank');
+    if(!tab){window.location.href=TALLY_URLS[form];return;}
+    try{
+      const ref=await getTrackingRef(form,'homepage-form-link');
+      tab.location.href=formUrl(form,ref);
+    }catch(error){
+      tab.location.href=TALLY_URLS[form];
+    }
+  });
+});
+document.querySelectorAll('.form-embed iframe').forEach((frame,index)=>{
+  const form=index===0?'business':'participant';
+  const original=new URL(frame.src);
+  frame.dataset.baseSrc=original.toString();
+  frame.removeAttribute('src');
+  let loaded=false;
+  const loadForm=async()=>{
+    if(loaded)return;
+    loaded=true;
+    try{
+      const ref=await getTrackingRef(form,'homepage-embedded-form');
+      original.searchParams.set('ref',ref);
+    }catch(error){
+      // Keep the form usable if the optional security-tracking service is unavailable.
+    }
+    frame.src=original.toString();
+  };
+  if('IntersectionObserver' in window){
+    const observer=new IntersectionObserver(entries=>{
+      if(entries.some(entry=>entry.isIntersecting)){observer.disconnect();loadForm();}
+    },{rootMargin:'250px'});
+    observer.observe(frame);
+  }else{
+    loadForm();
+  }
 });
 const menu=document.getElementById('menu'),nav=document.getElementById('navLinks');
 menu.addEventListener('click',()=>{const open=nav.classList.toggle('open');menu.setAttribute('aria-expanded',String(open))});
