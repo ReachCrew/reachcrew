@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ReachCrew Email Centre</title>
+<style>
+  :root { --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --bg:#f8fafc; --accent:#f6821f; --ok:#15803d; --bad:#b91c1c; --warn:#b45309; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  header { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:14px 22px; background:#fff; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:10; }
+  header h1 { font-size:17px; margin:0; }
+  .wrap { max-width:1180px; margin:0 auto; padding:22px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:18px; margin-bottom:18px; }
+  label { display:block; font-size:13px; font-weight:600; margin-bottom:5px; }
+  input[type=text], input[type=email], input[type=search], textarea, select { width:100%; padding:9px 11px; border:1px solid var(--line); border-radius:7px; font:inherit; background:#fff; }
+  textarea { min-height:150px; resize:vertical; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:13px; }
+  button { font:inherit; font-weight:600; padding:9px 16px; border-radius:7px; border:1px solid transparent; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .primary { background:var(--accent); color:#fff; }
+  .ghost { background:#fff; border-color:var(--line); color:var(--ink); }
+  .danger { background:var(--bad); color:#fff; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .muted { color:var(--muted); font-size:13px; }
+  table { width:100%; border-collapse:collapse; font-size:13.5px; }
+  th, td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  tr.eligible:hover { background:#fffbf5; }
+  tr.ineligible { opacity:.55; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11.5px; font-weight:600; }
+  .pill.ok { background:#dcfce7; color:var(--ok); }
+  .pill.no { background:#fee2e2; color:var(--bad); }
+  .pill.warn { background:#fef3c7; color:var(--warn); }
+  .banner { padding:10px 14px; border-radius:8px; margin-bottom:14px; font-size:13.5px; }
+  .banner.err { background:#fee2e2; color:var(--bad); }
+  .banner.info { background:#e0f2fe; color:#075985; }
+  .banner.ok { background:#dcfce7; color:var(--ok); }
+  .hidden { display:none !important; }
+  .draft { border:1px solid var(--line); border-radius:8px; padding:14px; margin-bottom:12px; }
+  .draft h4 { margin:0 0 4px; font-size:14px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media (max-width:820px){ .grid2 { grid-template-columns:1fr; } }
+  .sticky-actions { position:sticky; bottom:0; background:#fff; border-top:1px solid var(--line); padding:12px 0; display:flex; gap:10px; justify-content:flex-end; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>ReachCrew &middot; Email Centre</h1>
+  <div class="row">
+    <span id="whoami" class="muted"></span>
+    <button id="logoutBtn" class="ghost hidden">Log out</button>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div id="banner" class="banner hidden"></div>
+
+  <!-- ================= LOGIN ================= -->
+  <section id="loginView" class="card">
+    <h2 style="margin-top:0;font-size:16px">Sign in</h2>
+    <p class="muted">A one-time code will be emailed to the authorised Email Centre address.</p>
+
+    <div id="stepEmail">
+      <label for="emailInput">Email address</label>
+      <input id="emailInput" type="email" value="reachcrew@protonmail.com" autocomplete="username" />
+      <div class="row" style="margin-top:12px">
+        <button id="requestOtpBtn" class="primary">Send sign-in code</button>
+      </div>
+    </div>
+
+    <div id="stepCode" class="hidden">
+      <label for="codeInput">6-digit code</label>
+      <input id="codeInput" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" />
+      <div class="row" style="margin-top:12px">
+        <button id="verifyOtpBtn" class="primary">Verify and sign in</button>
+        <button id="backBtn" class="ghost">Use a different email</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= DASHBOARD ================= -->
+  <section id="dashView" class="hidden">
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <div class="row">
+          <input id="searchInput" type="search" placeholder="Search business, city, email…" style="min-width:280px" />
+          <select id="filterSelect" style="width:auto">
+            <option value="all">All prospects</option>
+            <option value="eligible">Eligible only</option>
+            <option value="ineligible">Not eligible</option>
+          </select>
+        </div>
+        <div class="row">
+          <button id="reloadBtn" class="ghost">Reload</button>
+        </div>
+      </div>
+      <p id="prospectSummary" class="muted" style="margin-bottom:0"></p>
+    </div>
+
+    <div class="card">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:34px"></th>
+            <th>Business</th>
+            <th>Category</th>
+            <th>Location</th>
+            <th>Contact</th>
+            <th>Verification</th>
+            <th>Outreach</th>
+            <th>Eligibility</th>
+          </tr>
+        </thead>
+        <tbody id="prospectRows"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0;font-size:16px">Email preparation</h2>
+        <span id="selectionCount" class="muted">0 of 5 selected</span>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button id="prepareBtn" class="primary" disabled>Prepare emails for selected</button>
+      </div>
+      <div id="draftsArea" style="margin-top:16px"></div>
+      <div id="sendActions" class="sticky-actions hidden">
+        <button id="cancelSendBtn" class="ghost">Cancel</button>
+        <button id="sendBtn" class="danger">Confirm and send batch</button>
+      </div>
+    </div>
+
+    <div id="resultsArea"></div>
+  </section>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // Point this at the Worker that serves /email-centre/api/*
+  var API_BASE = "https://wandering-salad-8281.reachcrew-bb1.workers.dev/email-centre/api";
+
+  var MAX_BATCH = 5;
+
+  var state = {
+    csrf: null,
+    prospects: [],
+    selected: new Set(),
+    drafts: []
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  function banner(message, kind) {
+    var el = $("banner");
+    el.textContent = message;
+    el.className = "banner " + (kind || "info");
+    el.classList.remove("hidden");
+  }
+  function clearBanner() { $("banner").classList.add("hidden"); }
+
+  async function api(path, options) {
+    options = options || {};
+    var headers = { "Content-Type": "application/json" };
+    if (state.csrf) headers["X-CSRF-Token"] = state.csrf;
+
+    var response = await fetch(API_BASE + path, {
+      method: options.method || "GET",
+      headers: headers,
+      credentials: "include",
+      body: options.body ? JSON.stringify(options.body) : undefined
+    });
+
+    var data = {};
+    try { data = await response.json(); } catch (e) { data = {}; }
+
+    if (!response.ok) {
+      var err = new Error(data.message || ("Request failed (" + response.status + ")"));
+      err.status = response.status;
+      err.data = data;
+      throw err;
+    }
+    return data;
+  }
+
+  /* ---------------- auth ---------------- */
+
+  async function checkSession() {
+    try {
+      var data = await api("/auth/session");
+      if (data.authenticated) {
+        state.csrf = data.csrfToken;
+        showDashboard(data.email);
+        return;
+      }
+    } catch (e) { /* fall through */ }
+    showLogin();
+  }
+
+  function showLogin() {
+    $("loginView").classList.remove("hidden");
+    $("dashView").classList.add("hidden");
+    $("logoutBtn").classList.add("hidden");
+    $("whoami").textContent = "";
+  }
+
+  function showDashboard(email) {
+    $("loginView").classList.add("hidden");
+    $("dashView").classList.remove("hidden");
+    $("logoutBtn").classList.remove("hidden");
+    $("whoami").textContent = email;
+    loadProspects();
+  }
+
+  $("requestOtpBtn").addEventListener("click", async function () {
+    clearBanner();
+    var email = $("emailInput").value.trim();
+    try {
+      var data = await api("/auth/request-otp", { method: "POST", body: { email: email } });
+      banner(data.message || "Code sent.", "ok");
+      $("stepEmail").classList.add("hidden");
+      $("stepCode").classList.remove("hidden");
+      $("codeInput").focus();
+    } catch (e) {
+      banner(e.message, "err");
+    }
+  });
+
+  $("backBtn").addEventListener("click", function () {
+    $("stepCode").classList.add("hidden");
+    $("stepEmail").classList.remove("hidden");
+    clearBanner();
+  });
+
+  $("verifyOtpBtn").addEventListener("click", async function () {
+    clearBanner();
+    var email = $("emailInput").value.trim();
+    var code = $("codeInput").value.trim();
+    try {
+      var data = await api("/auth/verify-otp", { method: "POST", body: { email: email, code: code } });
+      state.csrf = data.csrfToken;
+      $("codeInput").value = "";
+      showDashboard(data.email);
+      banner("Signed in.", "ok");
+    } catch (e) {
+      banner(e.message, "err");
+    }
+  });
+
+  $("logoutBtn").addEventListener("click", async function () {
+    try { await api("/auth/logout", { method: "POST", body: {} }); } catch (e) { /* ignore */ }
+    state.csrf = null;
+    state.prospects = [];
+    state.selected.clear();
+    state.drafts = [];
+    $("prospectRows").innerHTML = "";
+    $("draftsArea").innerHTML = "";
+    $("resultsArea").innerHTML = "";
+    showLogin();
+    banner("Signed out.", "info");
+  });
+
+  /* ---------------- prospects ---------------- */
+
+  function eligibilityPill(prospect) {
+    if (prospect.eligible) return '<span class="pill ok">Eligible</span>';
+    var reason = (prospect.reasons && prospect.reasons[0]) || "Not eligible";
+    return '<span class="pill no" title="' + escapeAttr(prospect.reasons.join("; ")) + '">' + escapeHtml(reason) + "</span>";
+  }
+
+  function escapeHtml(value) {
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+  function escapeAttr(value) { return escapeHtml(value).replace(/"/g, "&quot;"); }
+
+  function renderProspects() {
+    var search = $("searchInput").value.trim().toLowerCase();
+    var filter = $("filterSelect").value;
+
+    var rows = state.prospects.filter(function (p) {
+      if (filter === "eligible" && !p.eligible) return false;
+      if (filter === "ineligible" && p.eligible) return false;
+      if (!search) return true;
+      return [p.businessName, p.category, p.city, p.state, p.email, p.website]
+        .join(" ").toLowerCase().indexOf(search) !== -1;
+    });
+
+    var html = rows.map(function (p) {
+      var checked = state.selected.has(p.recordId) ? "checked" : "";
+      var disabled = p.eligible ? "" : "disabled";
+      return '<tr class="' + (p.eligible ? "eligible" : "ineligible") + '">' +
+        '<td><input type="checkbox" data-id="' + escapeAttr(p.recordId) + '" ' + checked + " " + disabled + " /></td>" +
+        "<td><strong>" + escapeHtml(p.businessName || "—") + "</strong>" +
+          (p.website ? '<div class="muted"><a href="' + escapeAttr(p.website) + '" target="_blank" rel="noopener">' + escapeHtml(p.website) + "</a></div>" : "") +
+          (p.suggestedPromotion ? '<div class="muted">Promo: ' + escapeHtml(p.suggestedPromotion) + "</div>" : "") +
+        "</td>" +
+        "<td>" + escapeHtml(p.category || "—") + "</td>" +
+        "<td>" + escapeHtml([p.city, p.state].filter(Boolean).join(", ") || "—") + "</td>" +
+        "<td>" + escapeHtml(p.email || "—") + (p.phone ? '<div class="muted">' + escapeHtml(p.phone) + "</div>" : "") + "</td>" +
+        "<td>" + escapeHtml(p.verificationStatus || "—") + "</td>" +
+        "<td>" + escapeHtml(p.outreachStatus || "—") + "</td>" +
+        "<td>" + eligibilityPill(p) + "</td>" +
+        "</tr>";
+    }).join("");
+
+    $("prospectRows").innerHTML = html || '<tr><td colspan="8" class="muted">No prospects match.</td></tr>';
+
+    Array.prototype.forEach.call($("prospectRows").querySelectorAll("input[type=checkbox]"), function (box) {
+      box.addEventListener("change", onSelect);
+    });
+
+    $("prospectSummary").textContent =
+      state.prospects.length + " prospects loaded · " +
+      state.prospects.filter(function (p) { return p.eligible; }).length + " eligible · showing " + rows.length;
+  }
+
+  function onSelect(event) {
+    var id = event.target.getAttribute("data-id");
+    if (event.target.checked) {
+      if (state.selected.size >= MAX_BATCH) {
+        event.target.checked = false;
+        banner("You can select at most " + MAX_BATCH + " prospects per batch.", "err");
+        return;
+      }
+      state.selected.add(id);
+    } else {
+      state.selected.delete(id);
+    }
+    updateSelectionUi();
+  }
+
+  function updateSelectionUi() {
+    $("selectionCount").textContent = state.selected.size + " of " + MAX_BATCH + " selected";
+    $("prepareBtn").disabled = state.selected.size === 0;
+  }
+
+  async function loadProspects() {
+    clearBanner();
+    try {
+      var data = await api("/prospects");
+      state.prospects = data.prospects || [];
+      state.selected.clear();
+      updateSelectionUi();
+      renderProspects();
+      if (data.pagesLoaded > 1) {
+        banner("Loaded " + state.prospects.length + " records across " + data.pagesLoaded + " Airtable pages.", "info");
+      }
+    } catch (e) {
+      if (e.status === 401) { showLogin(); banner("Session expired. Please sign in again.", "err"); return; }
+      banner(e.message, "err");
+    }
+  }
+
+  $("reloadBtn").addEventListener("click", loadProspects);
+  $("searchInput").addEventListener("input", renderProspects);
+  $("filterSelect").addEventListener("change", renderProspects);
+
+  /* ---------------- drafts ---------------- */
+
+  $("prepareBtn").addEventListener("click", async function () {
+    clearBanner();
+    var ids = Array.from(state.selected);
+    if (ids.length === 0) return;
+
+    try {
+      var data = await api("/drafts", { method: "POST", body: { recordIds: ids } });
+      state.drafts = data.drafts || [];
+      renderDrafts();
+    } catch (e) {
+      banner(e.message + (e.data && e.data.reasons ? " — " + e.data.reasons.join("; ") : ""), "err");
+    }
+  });
+
+  function renderDrafts() {
+    var html = state.drafts.map(function (draft, index) {
+      return '<div class="draft">' +
+        "<h4>" + escapeHtml(draft.businessName) + " &lt;" + escapeHtml(draft.email) + "&gt;</h4>" +
+        '<label>Subject</label><input type="text" data-field="subject" data-index="' + index + '" value="' + escapeAttr(draft.subject) + '" />' +
+        '<label style="margin-top:10px">Body</label><textarea data-field="text" data-index="' + index + '">' + escapeHtml(draft.text) + "</textarea>" +
+        '<details style="margin-top:8px"><summary class="muted">Preview</summary>' +
+          '<div style="white-space:pre-wrap;font-size:13px;margin-top:8px">' + escapeHtml(draft.text) + "</div>" +
+        "</details>" +
+        "</div>";
+    }).join("");
+
+    $("draftsArea").innerHTML = html;
+    $("sendActions").classList.toggle("hidden", state.drafts.length === 0);
+
+    Array.prototype.forEach.call($("draftsArea").querySelectorAll("[data-field]"), function (el) {
+      el.addEventListener("input", function () {
+        var index = Number(el.getAttribute("data-index"));
+        var field = el.getAttribute("data-field");
+        state.drafts[index][field] = el.value;
+      });
+    });
+  }
+
+  $("cancelSendBtn").addEventListener("click", function () {
+    state.drafts = [];
+    $("draftsArea").innerHTML = "";
+    $("sendActions").classList.add("hidden");
+    clearBanner();
+  });
+
+  /* ---------------- send ---------------- */
+
+  $("sendBtn").addEventListener("click", async function () {
+    if (state.drafts.length === 0) return;
+
+    var confirmed = window.confirm(
+      "Send " + state.drafts.length + " email(s) now?\n\n" +
+      "This will contact real businesses and update Airtable. This cannot be undone."
+    );
+    if (!confirmed) return;
+
+    clearBanner();
+    $("sendBtn").disabled = true;
+
+    try {
+      var data = await api("/send", {
+        method: "POST",
+        body: {
+          confirm: true,
+          messages: state.drafts.map(function (d) {
+            return { recordId: d.recordId, subject: d.subject, text: d.text };
+          })
+        }
+      });
+      renderResults(data);
+      state.drafts = [];
+      $("draftsArea").innerHTML = "";
+      $("sendActions").classList.add("hidden");
+      state.selected.clear();
+      await loadProspects();
+    } catch (e) {
+      banner(e.message, "err");
+    } finally {
+      $("sendBtn").disabled = false;
+    }
+  });
+
+  function renderResults(data) {
+    var rows = (data.results || []).map(function (r) {
+      var pillClass = r.status === "accepted" ? "ok"
+        : r.status === "simulated" ? "warn"
+        : r.status === "skipped" ? "warn" : "no";
+      return "<tr>" +
+        "<td>" + escapeHtml(r.businessName || r.recordId) + "</td>" +
+        "<td>" + escapeHtml(r.recipient || "—") + "</td>" +
+        '<td><span class="pill ' + pillClass + '">' + escapeHtml(r.status) + "</span></td>" +
+        "<td>" + escapeHtml(r.reason || r.providerStatus || "—") + "</td>" +
+        "<td>" + (r.airtableUpdated ? "Updated" : "Not updated") + "</td>" +
+        '<td class="muted">' + escapeHtml(r.note || "") + "</td>" +
+        "</tr>";
+    }).join("");
+
+    $("resultsArea").innerHTML = '<div class="card"><h2 style="margin-top:0;font-size:16px">Send results</h2>' +
+      (data.testMode ? '<div class="banner info">Test mode is ON — no emails were sent and Airtable was not modified.</div>' : "") +
+      "<table><thead><tr><th>Business</th><th>Recipient</th><th>Status</th><th>Reason</th><th>Airtable</th><th>Note</th></tr></thead>" +
+      "<tbody>" + rows + "</tbody></table></div>";
+  }
+
+  /* ---------------- boot ---------------- */
+
+  checkSession();
+})();
+</script>
+</body>
+</html>
