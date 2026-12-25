@@ -10,7 +10,15 @@
 </head>
 <body><main class="shell">
 <header class="top"><div><div class="brand">Reach<span>Crew</span> / Email Centre</div><div class="sub">Business outreach workspace</div></div><div class="tag">PRIVATE WORKSPACE · REVIEW BUILD</div></header>
-<div class="notice"><b>Private review build.</b> Drafts are prepared locally from your Airtable CSV. Sending remains locked until the authenticated server connection is installed and tested; no credentials are stored in this page.</div>
+<section class="panel" id="accessPanel" style="margin-bottom:18px">
+<h2>Secure access</h2>
+<p class="hint">The Email Centre is restricted to the authorised ReachCrew account. Request a one-time sign-in code, then verify it before loading prospect records.</p>
+<div class="field"><label for="loginEmail">Authorised email</label><input id="loginEmail" type="email" autocomplete="username" value="reachcrew@protonmail.com" readonly></div>
+<div class="toolbar"><button class="secondary" id="requestCodeBtn" type="button">Request sign-in code</button></div>
+<div class="field"><label for="loginCode">One-time code</label><input id="loginCode" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Enter the code"></div>
+<div class="toolbar"><button class="primary" id="verifyCodeBtn" type="button">Verify and sign in</button><button class="secondary" id="signOutBtn" type="button">Sign out</button></div>
+<p class="hint" id="authStatus" aria-live="polite">Sign-in service will be enabled when the secure Worker routes are deployed.</p>
+</section><div class="notice"><b>Private review build.</b> Drafts are prepared locally from your Airtable CSV. Sending remains locked until the authenticated server connection is installed and tested; no credentials are stored in this page.</div>
 <div class="layout">
 <section class="panel">
 <div class="row"><h2>1. Load prospects</h2><span class="pill">Airtable CSV export</span></div>
@@ -61,5 +69,12 @@ $('clearBtn').addEventListener('click',()=>{prospects=[];selected.clear();previe
 $('resetBtn').addEventListener('click',()=>{$('subject').value='A local promotion idea for {{business}}';$('body').value='Hi {{business}} team,\n\nI’m reaching out from ReachCrew. We help businesses get more visibility by organising practical promotional tasks, both online and locally.\n\nI thought {{business}} could be a good fit for a small, clearly defined promotion — for example, introducing more nearby customers to a featured product, service or current offer.\n\nThe business sets the goal and agrees the task details and budget before anything begins. There’s no obligation to proceed from this enquiry.\n\nWould you be open to a quick conversation about whether this could suit {{business}}?\n\nBest,\nReachCrew\nhello@reachcrew.abrdns.com'});
 $('template').addEventListener('change',()=>{if($('template').value==='service'){$('subject').value='A promotion idea for {{business}}';$('body').value='Hi {{business}} team,\n\nReachCrew helps local service businesses organise targeted promotional tasks to raise awareness and generate more enquiries.\n\nFor a business like {{business}}, this could mean a focused local campaign introducing your services to relevant nearby customers. You decide the goal, location, timing and budget before any task starts.\n\nWould you be open to discussing a small pilot?\n\nBest,\nReachCrew\nhello@reachcrew.abrdns.com'}else $('resetBtn').click()});
 $('previewBtn').addEventListener('click',()=>{const list=active();const chosen=[...selected].filter(i=>list[i]).map(i=>list[i]);if(!chosen.length){$('preview').textContent='Select at least one eligible prospect first.';return}if(chosen.length>5){$('preview').textContent='This batch exceeds the 5-message limit. Reduce your selection and try again.';return}previewed=chosen.map(makePreview);$('preview').textContent=previewed.map((m,i)=>'TO: '+m.to+'\nSUBJECT: '+m.subject+'\n\n'+m.body).join('\n\n────────────────────────\n\n');$('previewCount').textContent=previewed.length+' draft preview(s) · maximum 5 per batch';});
+
+const AUTH_API='https://wandering-salad-8281.reachcrew-bb1.workers.dev/email-centre';
+async function authRequest(path,body){const response=await fetch(AUTH_API+path,{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});let data={};try{data=await response.json()}catch{}if(!response.ok)throw new Error(data.message||'Request failed ('+response.status+')');return data}
+$('requestCodeBtn').addEventListener('click',async()=>{const status=$('authStatus');status.textContent='Requesting a sign-in code…';$('requestCodeBtn').disabled=true;try{const result=await authRequest('/request-code',{email:$('loginEmail').value});status.textContent=result.message||'If the address is authorised, a sign-in code has been sent.'}catch(error){status.textContent=error.message}finally{$('requestCodeBtn').disabled=false}});
+$('verifyCodeBtn').addEventListener('click',async()=>{const status=$('authStatus');const code=$('loginCode').value.trim();if(!/^\\d{6}$/.test(code)){status.textContent='Enter the six-digit code.';return}status.textContent='Verifying…';$('verifyCodeBtn').disabled=true;try{const result=await authRequest('/verify-code',{email:$('loginEmail').value,code});status.textContent=result.message||'Signed in.'}catch(error){status.textContent=error.message}finally{$('verifyCodeBtn').disabled=false}});
+$('signOutBtn').addEventListener('click',async()=>{try{await authRequest('/sign-out',{})}catch{}$('authStatus').textContent='Signed out.';$('loginCode').value=''});
+
 render();
 </script></body></html>
