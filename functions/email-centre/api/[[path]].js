@@ -3,11 +3,12 @@ const UPSTREAM = "https://wandering-salad-8281.reachcrew-bb1.workers.dev";
 export async function onRequest({ request }) {
   const incoming = new URL(request.url);
   const browserOrigin = request.headers.get("Origin");
-  const allowedPageOrigins = new Set([
-    "https://email-centre-cloudflare-fron.reachcrew.pages.dev",
-    "https://reachcrew.pages.dev"
-  ]);
-  if (browserOrigin && (!allowedPageOrigins.has(browserOrigin) || browserOrigin !== incoming.origin)) {
+  // Email Centre runs on both its stable Pages alias and unique deployment URLs.
+  // Accept only same-origin requests served from a ReachCrew Pages hostname.
+  const isReachCrewPagesHost =
+    incoming.hostname === "reachcrew.pages.dev" ||
+    incoming.hostname.endsWith(".reachcrew.pages.dev");
+  if (browserOrigin && (browserOrigin !== incoming.origin || !isReachCrewPagesHost)) {
     return Response.json({ success: false, message: "Email Centre origin not allowed." }, { status: 403 });
   }
   const allowed = new Set(["GET", "POST", "OPTIONS"]);
