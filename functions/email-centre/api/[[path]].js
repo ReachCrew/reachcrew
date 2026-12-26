@@ -2,6 +2,14 @@ const UPSTREAM = "https://wandering-salad-8281.reachcrew-bb1.workers.dev";
 
 export async function onRequest({ request }) {
   const incoming = new URL(request.url);
+  const browserOrigin = request.headers.get("Origin");
+  const allowedPageOrigins = new Set([
+    "https://email-centre-cloudflare-fron.reachcrew.pages.dev",
+    "https://reachcrew.pages.dev"
+  ]);
+  if (browserOrigin && (!allowedPageOrigins.has(browserOrigin) || browserOrigin !== incoming.origin)) {
+    return Response.json({ success: false, message: "Email Centre origin not allowed." }, { status: 403 });
+  }
   const allowed = new Set(["GET", "POST", "OPTIONS"]);
   if (!allowed.has(request.method)) {
     return new Response("Method Not Allowed", { status: 405, headers: { Allow: "GET, POST, OPTIONS" } });
@@ -11,6 +19,10 @@ export async function onRequest({ request }) {
   const upstreamUrl = UPSTREAM + incoming.pathname + incoming.search;
   const headers = new Headers(request.headers);
   headers.delete("host");
+  // This request is now a server-to-server hop from the validated Pages proxy.
+  // Do not forward the browser Origin; the Worker accepts trusted proxy requests
+  // without an Origin header and the browser was checked above.
+  headers.delete("origin");
   headers.delete("cf-connecting-ip");
   headers.delete("cf-ray");
 
