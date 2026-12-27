@@ -42,6 +42,32 @@
   @media (max-width:820px){ .grid2 { grid-template-columns:1fr; } }
   .sticky-actions { position:sticky; bottom:0; background:#fff; border-top:1px solid var(--line); padding:12px 0; display:flex; gap:10px; justify-content:flex-end; }
   .manage-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.manage-grid .full{grid-column:1/-1}.manage-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}.edit-btn{padding:5px 9px;font-size:12px}@media(max-width:700px){.manage-grid{grid-template-columns:1fr}.manage-grid .full{grid-column:auto}.wrap{padding:12px}table{display:block;overflow-x:auto}}
+
+  /* Compact dashboard refresh */
+  .wrap{max-width:1440px;padding:14px 18px}
+  .card{padding:13px 15px;margin-bottom:11px;border-radius:9px}
+  .card h2{font-size:15px!important}
+  .card p{margin-top:4px}
+  .manage-grid{gap:9px}
+  table{font-size:12.5px}
+  th,td{padding:7px 8px}
+  th{font-size:10.5px;letter-spacing:.03em}
+  .pill{font-size:10.5px;padding:2px 7px}
+  .row{gap:8px}
+  input[type=text],input[type=email],input[type=search],textarea,select{padding:8px 9px}
+  button{padding:8px 12px}
+  #discoverCard .manage-grid{margin-top:10px!important}
+  #discoverResults{max-height:430px;overflow:auto}
+  #prospectSummary{font-size:12px;line-height:1.7}
+  #prospectRows tr:hover{background:#f8fafc}
+  #prospectRows tr.ineligible{opacity:.72}
+  #prospectRows td:nth-child(2){min-width:170px}
+  #prospectRows td:nth-child(6){min-width:135px}
+  #prospectRows td:nth-child(9){white-space:nowrap}
+  #dashView>.card:nth-of-type(3){overflow-x:auto}
+  .sticky-actions{padding:9px 0}
+  @media(max-width:820px){.wrap{padding:10px}.card{padding:11px}header{padding:11px 14px}#searchInput{min-width:180px!important}}
+
 </style>
 </head>
 <body>
@@ -95,7 +121,7 @@
         <div><label for="discoverLocation">City and state</label><input id="discoverLocation" type="text" placeholder="e.g. Austin, TX"></div>
       </div>
       <div class="row" style="margin-top:12px;justify-content:flex-start"><button id="discoverBtn" class="primary">Find businesses</button><span id="discoverStatus" class="muted"></span></div>
-      <p class="muted" style="font-size:12px;margin-bottom:0">Results use public OpenStreetMap listings. Check official websites before outreach. Missing email addresses are never guessed.</p>
+      <p class="muted" style="font-size:12px;margin-bottom:0">Results come from Foursquare Places. Listings are unverified until checked against the business's official website. Missing contact details are never guessed.</p>
       <div id="discoverResults" style="margin-top:12px"></div>
     </div>
 
@@ -308,7 +334,7 @@
     if(!discoveredBusinesses.length){target.innerHTML="";return;}
     var rows=discoveredBusinesses.map(function(p,i){
       var contacts=[p.email,p.phone].filter(Boolean).join(" · ");
-      var status=p.alreadyAdded?'<span class="pill no">Already saved</span>':(p.email?'<span class="pill ok">Public email listed</span>':'<span class="pill no">No public email found</span>');
+      var status=p.alreadyAdded?'<span class="pill no">Already saved</span>':(p.email?'<span class="pill warn">Unverified directory data</span>':'<span class="pill warn">Unverified directory data</span>');
       return '<div class="row" style="align-items:flex-start;justify-content:space-between;border-top:1px solid var(--line);padding:10px 0;gap:12px"><div style="min-width:0;flex:1"><strong>'+escapeHtml(p.businessName)+'</strong><div class="muted">'+escapeHtml([p.category,p.city,p.state].filter(Boolean).join(" · "))+'</div><div class="muted">'+escapeHtml(p.address||"Address not listed")+'</div><div class="muted">'+escapeHtml(contacts||"No public email or phone in directory")+'</div>'+(p.website?'<div><a href="'+escapeAttr(p.website)+'" target="_blank" rel="noopener">Official website listed</a></div>':'<div class="muted">Website not listed</div>')+'<div class="muted"><a href="'+escapeAttr(p.sourceUrl)+'" target="_blank" rel="noopener">View source listing</a></div>'+status+'</div><div>'+(p.alreadyAdded?'<button class="ghost" disabled>Saved</button>':'<button class="primary" data-save-discovery="'+i+'">Add to list</button>')+'</div></div>';
     }).join("");
     target.innerHTML='<p class="muted">'+discoveredBusinesses.length+' directory listings found. Review them individually before saving.</p>'+rows;
@@ -325,7 +351,7 @@
     var btn=e.target.closest("[data-save-discovery]");if(!btn)return;
     var i=Number(btn.getAttribute("data-save-discovery")),p=discoveredBusinesses[i];if(!p||p.alreadyAdded)return;
     btn.disabled=true;btn.textContent="Saving…";
-    var payload={businessName:p.businessName,category:p.category,city:p.city,state:p.state,address:p.address,website:p.website,email:p.email,phone:p.phone,sourceUrl:p.sourceUrl,verificationStatus:"Needs checking",outreachStatus:"Not contacted",notes:"Found via OpenStreetMap. Verify business and contact details using official sources before outreach."};
+    var payload={businessName:p.businessName,category:p.category,city:p.city,state:p.state,address:p.address,website:p.website,email:p.email,phone:p.phone,sourceUrl:p.sourceUrl,verificationStatus:"Needs checking",outreachStatus:"Not contacted",notes:"Found via Foursquare Places. Directory listing is unverified; confirm business identity, website, email and phone against official sources before outreach."};
     try{var result=await api("/prospects",{method:"POST",body:payload});p.alreadyAdded=true;renderDiscoverResults();await loadProspects();banner(result.message||"Business added to the saved prospect list.","ok");}
     catch(err){btn.disabled=false;btn.textContent="Add to list";banner(err.message,"err");}
   });
@@ -380,8 +406,10 @@
     });
 
     $("prospectSummary").textContent =
-      state.prospects.length + " prospects loaded · " +
-      state.prospects.filter(function (p) { return p.eligible; }).length + " eligible · showing " + rows.length;
+      state.prospects.length + " prospects · " +
+      state.prospects.filter(function (p) { return p.verificationStatus === "Verified – official source"; }).length + " verified · " +
+      state.prospects.filter(function (p) { return !p.verificationStatus || p.verificationStatus === "Needs checking" || p.verificationStatus === "Partially verified"; }).length + " needing review · " +
+      state.prospects.filter(function (p) { return p.eligible; }).length + " outreach-ready · showing " + rows.length;
   }
 
   var editingRecordId=null;
