@@ -11,9 +11,9 @@ export async function onRequest({ request }) {
   if (browserOrigin && (browserOrigin !== incoming.origin || !isReachCrewPagesHost)) {
     return Response.json({ success: false, message: "Email Centre origin not allowed." }, { status: 403 });
   }
-  const allowed = new Set(["GET", "POST", "OPTIONS"]);
+  const allowed = new Set(["GET", "POST", "PUT", "OPTIONS"]);
   if (!allowed.has(request.method)) {
-    return new Response("Method Not Allowed", { status: 405, headers: { Allow: "GET, POST, OPTIONS" } });
+    return new Response("Method Not Allowed", { status: 405, headers: { Allow: "GET, POST, PUT, OPTIONS" } });
   }
 
   // Fixed upstream host: this is a narrow API proxy, not an open proxy.
