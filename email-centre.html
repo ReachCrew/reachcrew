@@ -84,7 +84,22 @@
   <!-- ================= DASHBOARD ================= -->
   <section id="dashView" class="hidden">
 
-    <div class="card">
+    
+    <div id="discoverCard" class="card">
+      <div class="row" style="justify-content:space-between">
+        <div><h2 style="margin:0;font-size:17px">Find new businesses</h2><p class="muted" style="margin:5px 0 0">Find fresh prospects to add to your outreach list. No business name needed.</p></div>
+        <span class="pill">Business discovery</span>
+      </div>
+      <div class="manage-grid" style="margin-top:14px">
+        <div><label for="discoverCategory">Business type</label><input id="discoverCategory" type="text" placeholder="e.g. restaurants, plumbers, beauty salons" value="restaurants"></div>
+        <div><label for="discoverLocation">City and state</label><input id="discoverLocation" type="text" placeholder="e.g. Austin, TX"></div>
+      </div>
+      <div class="row" style="margin-top:12px;justify-content:flex-start"><button id="discoverBtn" class="primary">Find businesses</button><span id="discoverStatus" class="muted"></span></div>
+      <p class="muted" style="font-size:12px;margin-bottom:0">Results use public OpenStreetMap listings. Check official websites before outreach. Missing email addresses are never guessed.</p>
+      <div id="discoverResults" style="margin-top:12px"></div>
+    </div>
+
+<div class="card">
       <div class="row" style="justify-content:space-between">
         <div class="row">
           <input id="searchInput" type="search" placeholder="Search business, city, email…" style="min-width:280px" />
@@ -285,6 +300,35 @@
   });
 
   /* ---------------- prospects ---------------- */
+
+
+  var discoveredBusinesses=[];
+  function renderDiscoverResults(){
+    var target=$("discoverResults");
+    if(!discoveredBusinesses.length){target.innerHTML="";return;}
+    var rows=discoveredBusinesses.map(function(p,i){
+      var contacts=[p.email,p.phone].filter(Boolean).join(" · ");
+      var status=p.alreadyAdded?'<span class="pill no">Already saved</span>':(p.email?'<span class="pill ok">Public email listed</span>':'<span class="pill no">No public email found</span>');
+      return '<div class="row" style="align-items:flex-start;justify-content:space-between;border-top:1px solid var(--line);padding:10px 0;gap:12px"><div style="min-width:0;flex:1"><strong>'+escapeHtml(p.businessName)+'</strong><div class="muted">'+escapeHtml([p.category,p.city,p.state].filter(Boolean).join(" · "))+'</div><div class="muted">'+escapeHtml(p.address||"Address not listed")+'</div><div class="muted">'+escapeHtml(contacts||"No public email or phone in directory")+'</div>'+(p.website?'<div><a href="'+escapeAttr(p.website)+'" target="_blank" rel="noopener">Official website listed</a></div>':'<div class="muted">Website not listed</div>')+'<div class="muted"><a href="'+escapeAttr(p.sourceUrl)+'" target="_blank" rel="noopener">View source listing</a></div>'+status+'</div><div>'+(p.alreadyAdded?'<button class="ghost" disabled>Saved</button>':'<button class="primary" data-save-discovery="'+i+'">Add to list</button>')+'</div></div>';
+    }).join("");
+    target.innerHTML='<p class="muted">'+discoveredBusinesses.length+' directory listings found. Review them individually before saving.</p>'+rows;
+  }
+  $("discoverBtn").addEventListener("click",async function(){
+    var category=$("discoverCategory").value.trim(),location=$("discoverLocation").value.trim();
+    if(!category||!location){banner("Enter a business type and city/state to search.","err");return;}
+    var btn=$("discoverBtn");btn.disabled=true;$("discoverStatus").textContent="Searching public business listings…";$("discoverResults").innerHTML="";
+    try{var data=await api("/discover?category="+encodeURIComponent(category)+"&location="+encodeURIComponent(location));discoveredBusinesses=data.results||[];renderDiscoverResults();$("discoverStatus").textContent=data.count+" found near "+data.location;banner(data.notice||"Search complete.","info");}
+    catch(e){$("discoverStatus").textContent="";banner(e.message,"err");}
+    finally{btn.disabled=false;}
+  });
+  $("discoverResults").addEventListener("click",async function(e){
+    var btn=e.target.closest("[data-save-discovery]");if(!btn)return;
+    var i=Number(btn.getAttribute("data-save-discovery")),p=discoveredBusinesses[i];if(!p||p.alreadyAdded)return;
+    btn.disabled=true;btn.textContent="Saving…";
+    var payload={businessName:p.businessName,category:p.category,city:p.city,state:p.state,address:p.address,website:p.website,email:p.email,phone:p.phone,sourceUrl:p.sourceUrl,verificationStatus:"Needs checking",outreachStatus:"Not contacted",notes:"Found via OpenStreetMap. Verify business and contact details using official sources before outreach."};
+    try{var result=await api("/prospects",{method:"POST",body:payload});p.alreadyAdded=true;renderDiscoverResults();await loadProspects();banner(result.message||"Business added to the saved prospect list.","ok");}
+    catch(err){btn.disabled=false;btn.textContent="Add to list";banner(err.message,"err");}
+  });
 
   function eligibilityPill(prospect) {
     if (prospect.eligible) return '<span class="pill ok">Eligible</span>';
