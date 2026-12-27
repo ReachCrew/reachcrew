@@ -245,6 +245,13 @@
   };
 
   var $ = function (id) { return document.getElementById(id); };
+  try {
+    var savedRecent = JSON.parse(localStorage.getItem("reachcrew_recently_added") || "[]");
+    if (Array.isArray(savedRecent)) savedRecent.forEach(function(name){state.recentlyAdded.add(String(name).toLowerCase());});
+  } catch (e) { /* recent filter remains available for this session */ }
+  function persistRecentBusinesses() {
+    try { localStorage.setItem("reachcrew_recently_added", JSON.stringify(Array.from(state.recentlyAdded))); } catch (e) {}
+  }
 
   function banner(message, kind) {
     var el = $("banner");
@@ -382,7 +389,7 @@
     var i=Number(btn.getAttribute("data-save-discovery")),p=discoveredBusinesses[i];if(!p||p.alreadyAdded)return;
     btn.disabled=true;btn.textContent="Saving…";
     var payload={businessName:p.businessName,category:p.category,city:p.city,state:p.state,address:p.address,website:p.website,email:p.email,phone:p.phone,sourceUrl:p.sourceUrl,verificationStatus:"Needs checking",outreachStatus:"Not contacted",notes:"Found via Foursquare Places. Directory listing is unverified; confirm business identity, website, email and phone against official sources before outreach."};
-    try{var result=await api("/prospects",{method:"POST",body:payload});p.alreadyAdded=true;state.recentlyAdded.add(String(p.businessName||"").trim().toLowerCase());renderDiscoverResults();await loadProspects();$("filterSelect").value="recent";renderProspects();banner(result.message||"Business added to the saved prospect list. It is marked New and available in the Recently added filter.","ok");}
+    try{var result=await api("/prospects",{method:"POST",body:payload});p.alreadyAdded=true;state.recentlyAdded.add(String(p.businessName||"").trim().toLowerCase());persistRecentBusinesses();renderDiscoverResults();await loadProspects();$("filterSelect").value="recent";renderProspects();banner(result.message||"Business added to the saved prospect list. It is marked New and available in the Recently added filter.","ok");}
     catch(err){btn.disabled=false;btn.textContent="Add to list";banner(err.message,"err");}
   });
 
