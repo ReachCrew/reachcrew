@@ -160,6 +160,7 @@
             <option value="all">All prospects</option>
             <option value="eligible">Eligible only</option>
             <option value="ineligible">Not eligible</option>
+            <option value="recent">Recently added</option>
           </select>
         </div>
         <div class="row">
@@ -239,7 +240,8 @@
     csrf: null,
     prospects: [],
     selected: new Set(),
-    drafts: []
+    drafts: [],
+    recentlyAdded: new Set()
   };
 
   var $ = function (id) { return document.getElementById(id); };
@@ -380,7 +382,7 @@
     var i=Number(btn.getAttribute("data-save-discovery")),p=discoveredBusinesses[i];if(!p||p.alreadyAdded)return;
     btn.disabled=true;btn.textContent="Saving…";
     var payload={businessName:p.businessName,category:p.category,city:p.city,state:p.state,address:p.address,website:p.website,email:p.email,phone:p.phone,sourceUrl:p.sourceUrl,verificationStatus:"Needs checking",outreachStatus:"Not contacted",notes:"Found via Foursquare Places. Directory listing is unverified; confirm business identity, website, email and phone against official sources before outreach."};
-    try{var result=await api("/prospects",{method:"POST",body:payload});p.alreadyAdded=true;renderDiscoverResults();await loadProspects();banner(result.message||"Business added to the saved prospect list.","ok");}
+    try{var result=await api("/prospects",{method:"POST",body:payload});p.alreadyAdded=true;state.recentlyAdded.add(String(p.businessName||"").trim().toLowerCase());renderDiscoverResults();await loadProspects();$("filterSelect").value="recent";renderProspects();banner(result.message||"Business added to the saved prospect list. It is marked New and available in the Recently added filter.","ok");}
     catch(err){btn.disabled=false;btn.textContent="Add to list";banner(err.message,"err");}
   });
 
@@ -403,6 +405,7 @@
     var rows = state.prospects.filter(function (p) {
       if (filter === "eligible" && !p.eligible) return false;
       if (filter === "ineligible" && p.eligible) return false;
+      if (filter === "recent" && !state.recentlyAdded.has(String(p.businessName||"").trim().toLowerCase())) return false;
       if (!search) return true;
       return [p.businessName, p.category, p.city, p.state, p.email, p.website]
         .join(" ").toLowerCase().indexOf(search) !== -1;
@@ -410,10 +413,11 @@
 
     var html = rows.map(function (p) {
       var checked = state.selected.has(p.recordId) ? "checked" : "";
-      var disabled = p.eligible ? "" : "disabled";
+      var isRecent = state.recentlyAdded.has(String(p.businessName||"").trim().toLowerCase());
+      var disabled = "";
       return '<tr class="' + (p.eligible ? "eligible" : "ineligible") + '">' +
         '<td><input type="checkbox" data-id="' + escapeAttr(p.recordId) + '" ' + checked + " " + disabled + " /></td>" +
-        "<td><strong>" + escapeHtml(p.businessName || "—") + "</strong>" +
+        "<td><strong>" + escapeHtml(p.businessName || "—") + "</strong>" + (isRecent ? ' <span class="pill warn">New</span>' : "") +
           (p.website ? '<div class="muted"><a href="' + escapeAttr(p.website) + '" target="_blank" rel="noopener">' + escapeHtml(p.website) + "</a></div>" : "") +
           (p.suggestedPromotion ? '<div class="muted">Promo: ' + escapeHtml(p.suggestedPromotion) + "</div>" : "") +
         "</td>" +
@@ -434,7 +438,7 @@
     });
 
     $("prospectSummary").textContent =
-      state.prospects.length + " prospects · " +
+      state.prospects.length + " prospects · " + state.recentlyAdded.size + " added this session · "
       state.prospects.filter(function (p) { return p.verificationStatus === "Verified – official source"; }).length + " verified · " +
       state.prospects.filter(function (p) { return !p.verificationStatus || p.verificationStatus === "Needs checking" || p.verificationStatus === "Partially verified"; }).length + " needing review · " +
       state.prospects.filter(function (p) { return p.eligible; }).length + " outreach-ready · showing " + rows.length;
@@ -460,9 +464,9 @@
   function onSelect(event) {
     var id = event.target.getAttribute("data-id");
     if (event.target.checked) {
-      if (state.selected.size >= MAX_BATCH) {
+      if (state.selected.size >= 10) {
         event.target.checked = false;
-        banner("You can select at most " + MAX_BATCH + " prospects per batch.", "err");
+        banner("You can select at most 10 prospects per verification batch.", "err");
         return;
       }
       state.selected.add(id);
@@ -473,8 +477,11 @@
   }
 
   function updateSelectionUi() {
-    $("selectionCount").textContent = state.selected.size + " of " + MAX_BATCH + " selected";
-    $("prepareBtn").disabled = state.selected.size === 0;
+    var selectedProspects=state.prospects.filter(function(p){return state.selected.has(p.recordId);});
+    var selectedEligible=selectedProspects.length>0&&selectedProspects.every(function(p){return p.eligible;});
+    $("selectionCount").textContent = state.selected.size + " selected · " + selectedProspects.filter(function(p){return p.eligible;}).length + " email-eligible";
+    $("prepareBtn").disabled = state.selected.size === 0 || !selectedEligible || state.selected.size > MAX_BATCH;
+    $("prepareBtn").title = state.selected.size && !selectedEligible ? "Remove unverified or ineligible businesses before preparing emails." : "";
     $("verifyBatchBtn").disabled = state.selected.size === 0;
   }
 
