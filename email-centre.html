@@ -518,12 +518,17 @@
       var result=await api("/verify-batch",{method:"POST",body:{recordIds:ids}});
       await loadProspects();
       var counts={verified:0,partial:0,review:0};
-      (result.results||[]).forEach(function(x){
+      var checked=result.results||[];
+      checked.forEach(function(x){
         if(x.status==="Verified – official source")counts.verified++;
         else if(x.status==="Partially verified")counts.partial++;
         else counts.review++;
       });
-      banner("Website checks finished: "+counts.verified+" verified, "+counts.partial+" partially verified, "+counts.review+" needing review. Evidence has been saved in each prospect's notes.","ok");
+      var details=checked.map(function(x){
+        return '<div style="padding:8px 0;border-top:1px solid var(--line)"><strong>'+escapeHtml(x.businessName||"Business")+'</strong> · <span class="pill '+(x.status==="Verified – official source"?"ok":x.status==="Partially verified"?"warn":"no")+'">'+escapeHtml(x.status||"Needs checking")+'</span><div class="muted">'+escapeHtml(x.reason||"No diagnostic was returned.")+'</div></div>';
+      }).join("");
+      $("resultsArea").innerHTML='<div class="card"><h2 style="margin:0 0 8px;font-size:15px">Latest website check results</h2><p class="muted">'+counts.verified+' verified · '+counts.partial+' partially verified · '+counts.review+' needing review</p>'+details+'</div>';
+      banner("Website checks finished: "+counts.verified+" verified, "+counts.partial+" partially verified, "+counts.review+" needing review. See the result and reason for each business below.","info");
     }catch(e){banner(e.message||"The verification batch could not complete.","err");}
     finally{btn.textContent="Verify selected";btn.disabled=state.selected.size===0;}
   });
