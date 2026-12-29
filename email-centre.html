@@ -144,7 +144,8 @@
   </section>
 
   <!-- ================= DASHBOARD ================= -->
-  <section id="dashView" class="hidden">\n
+  <section id="dashView" class="hidden">
+
     <div id="authySetupCard" class="card">
       <div class="row" style="justify-content:space-between">
         <div><h2 style="margin:0;font-size:15px">Authenticator login</h2><p id="authySetupStatus" class="muted">Checking setup…</p></div>
@@ -387,7 +388,8 @@
     showLogin();
   }
 
-  function showLogin() {\n    refreshAuthyStatus();
+  function showLogin() {
+    refreshAuthyStatus();
     $("loginView").classList.remove("hidden");
     $("dashView").classList.add("hidden");
     $("logoutBtn").classList.add("hidden");
@@ -399,7 +401,8 @@
     $("dashView").classList.remove("hidden");
     $("logoutBtn").classList.remove("hidden");
     $("whoami").textContent = email;
-    loadProspects();\n    refreshAuthyStatus();
+    loadProspects();
+    refreshAuthyStatus();
   }
 
   $("requestOtpBtn").addEventListener("click", async function () {
