@@ -114,22 +114,31 @@
   <!-- ================= LOGIN ================= -->
   <section id="loginView" class="card">
     <h2 style="margin-top:0;font-size:16px">Sign in</h2>
-    <p class="muted">A one-time code will be emailed to the authorised Email Centre address.</p>
+    <p class="muted">Use your Authy authenticator code, or use email recovery if needed.</p>
+    <label for="emailInput">Authorised email address</label>
+    <input id="emailInput" type="email" value="wafdccqzy@mozmail.com" autocomplete="username" />
+
+    <div id="stepAuthy" class="hidden">
+      <label for="authyCodeInput" style="margin-top:10px">6-digit Authy code</label>
+      <input id="authyCodeInput" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" />
+      <div class="row" style="margin-top:12px">
+        <button id="verifyAuthyBtn" class="primary">Verify and sign in</button>
+        <button id="emailRecoveryBtn" class="ghost">Use email recovery</button>
+      </div>
+    </div>
 
     <div id="stepEmail">
-      <label for="emailInput">Email address</label>
-      <input id="emailInput" type="email" value="wafdccqzy@mozmail.com" autocomplete="username" />
       <div class="row" style="margin-top:12px">
-        <button id="requestOtpBtn" class="primary">Send sign-in code</button>
+        <button id="requestOtpBtn" class="primary">Send email recovery code</button>
       </div>
     </div>
 
     <div id="stepCode" class="hidden">
-      <label for="codeInput">6-digit code</label>
+      <label for="codeInput" style="margin-top:10px">6-digit email recovery code</label>
       <input id="codeInput" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" />
       <div class="row" style="margin-top:12px">
         <button id="verifyOtpBtn" class="primary">Verify and sign in</button>
-        <button id="backBtn" class="ghost">Use a different email</button>
+        <button id="backBtn" class="ghost">Back</button>
       </div>
     </div>
   </section>
