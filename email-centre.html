@@ -135,7 +135,25 @@
   </section>
 
   <!-- ================= DASHBOARD ================= -->
-  <section id="dashView" class="hidden">
+  <section id="dashView" class="hidden">\n
+    <div id="authySetupCard" class="card">
+      <div class="row" style="justify-content:space-between">
+        <div><h2 style="margin:0;font-size:15px">Authenticator login</h2><p id="authySetupStatus" class="muted">Checking setup…</p></div>
+        <span id="authySetupBadge" class="pill warn">Not enabled</span>
+      </div>
+      <div id="authyStartArea" style="margin-top:8px"><button id="startAuthySetupBtn" class="primary">Set up Authy</button><p class="muted">This replaces routine email sign-in codes. InboxMail remains available for business outreach and as a login recovery option.</p></div>
+      <div id="authyEnrollArea" class="hidden" style="margin-top:10px">
+        <p><strong>1. Add this account in Authy</strong></p>
+        <p class="muted">In Authy, choose Add Account → Enter key manually. Account name: ReachCrew Email Centre. Choose time-based (TOTP).</p>
+        <label for="authySecretDisplay">Secret key</label><input id="authySecretDisplay" type="text" readonly />
+        <div class="row" style="margin-top:8px"><button id="copyAuthySecretBtn" class="ghost" type="button">Copy secret</button></div>
+        <p><strong>2. Enter the six-digit code shown by Authy</strong></p>
+        <label for="authyConfirmCode">Authy code</label><input id="authyConfirmCode" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" />
+        <div class="row" style="margin-top:10px"><button id="confirmAuthySetupBtn" class="primary">Confirm and enable Authy</button></div>
+        <p class="muted">Keep your Authy account backed up. Do not share the secret key or your six-digit codes with anyone.</p>
+      </div>
+    </div>
+
 
     
     <div id="discoverCard" class="card">
@@ -287,6 +305,50 @@
 
   /* ---------------- auth ---------------- */
 
+
+  var authyEnabled = false;
+  async function refreshAuthyStatus() {
+    try {
+      var s = await api("/auth/status");
+      authyEnabled = !!s.enabled;
+      $("authySetupStatus").textContent = authyEnabled ? "Authy is active for sign-in." : "Authy is not set up yet.";
+      $("authySetupBadge").textContent = authyEnabled ? "Enabled" : "Not enabled";
+      $("authySetupBadge").className = "pill " + (authyEnabled ? "ok" : "warn");
+      $("authyStartArea").classList.toggle("hidden", authyEnabled);
+      $("authyEnrollArea").classList.add("hidden");
+      $("stepAuthy").classList.toggle("hidden", !authyEnabled);
+      $("stepEmail").classList.toggle("hidden", authyEnabled);
+      $("emailRecoveryBtn").classList.toggle("hidden", !authyEnabled);
+    } catch(e) { $("authySetupStatus").textContent = "Could not check authenticator status."; }
+  }
+  $("verifyAuthyBtn").addEventListener("click", async function() {
+    clearBanner();
+    try {
+      var data = await api("/auth/verify-totp", {method:"POST",body:{email:$("emailInput").value.trim(),code:$("authyCodeInput").value.trim()}});
+      state.csrf=data.csrfToken; $("authyCodeInput").value=""; showDashboard(data.email); banner("Signed in with Authy.","ok");
+    } catch(e) { banner(e.message,"err"); }
+  });
+  $("emailRecoveryBtn").addEventListener("click", function() {
+    $("stepAuthy").classList.add("hidden"); $("stepEmail").classList.remove("hidden"); clearBanner();
+  });
+  $("startAuthySetupBtn").addEventListener("click", async function() {
+    try {
+      var d=await api("/auth/totp/begin",{method:"POST",body:{}});
+      $("authySecretDisplay").value=d.secret; $("authyEnrollArea").classList.remove("hidden"); $("authyStartArea").classList.add("hidden");
+      banner("Add the secret to Authy, then enter the code it generates.","info");
+    } catch(e) { banner(e.message,"err"); }
+  });
+  $("copyAuthySecretBtn").addEventListener("click", async function() {
+    try { await navigator.clipboard.writeText($("authySecretDisplay").value); banner("Secret copied. Keep it private.","ok"); }
+    catch(e) { banner("Select and copy the secret manually.","info"); }
+  });
+  $("confirmAuthySetupBtn").addEventListener("click", async function() {
+    try {
+      var d=await api("/auth/totp/confirm",{method:"POST",body:{code:$("authyConfirmCode").value.trim()}});
+      $("authyConfirmCode").value=""; await refreshAuthyStatus(); banner(d.message,"ok");
+    } catch(e) { banner(e.message,"err"); }
+  });
+
   async function checkSession() {
     try {
       var data = await api("/auth/session");
@@ -299,7 +361,7 @@
     showLogin();
   }
 
-  function showLogin() {
+  function showLogin() {\n    refreshAuthyStatus();
     $("loginView").classList.remove("hidden");
     $("dashView").classList.add("hidden");
     $("logoutBtn").classList.add("hidden");
@@ -311,7 +373,7 @@
     $("dashView").classList.remove("hidden");
     $("logoutBtn").classList.remove("hidden");
     $("whoami").textContent = email;
-    loadProspects();
+    loadProspects();\n    refreshAuthyStatus();
   }
 
   $("requestOtpBtn").addEventListener("click", async function () {
