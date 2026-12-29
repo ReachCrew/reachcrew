@@ -320,15 +320,32 @@
     try {
       var s = await api("/auth/status");
       authyEnabled = !!s.enabled;
-      $("authySetupStatus").textContent = authyEnabled ? "Authy is active for sign-in." : "Authy is not set up yet.";
-      $("authySetupBadge").textContent = authyEnabled ? "Enabled" : "Not enabled";
-      $("authySetupBadge").className = "pill " + (authyEnabled ? "ok" : "warn");
-      $("authyStartArea").classList.toggle("hidden", authyEnabled);
-      $("authyEnrollArea").classList.add("hidden");
-      $("stepAuthy").classList.toggle("hidden", !authyEnabled);
-      $("stepEmail").classList.toggle("hidden", authyEnabled);
-      $("emailRecoveryBtn").classList.toggle("hidden", !authyEnabled);
-    } catch(e) { $("authySetupStatus").textContent = "Could not check authenticator status."; }
+      var setupStatus = $("authySetupStatus");
+      var setupBadge = $("authySetupBadge");
+      var startArea = $("authyStartArea");
+      var enrollArea = $("authyEnrollArea");
+      if (setupStatus) setupStatus.textContent = authyEnabled ? "Authy is active for sign-in." : "Authy is not set up yet.";
+      if (setupBadge) {
+        setupBadge.textContent = authyEnabled ? "Enabled" : "Not enabled";
+        setupBadge.className = "pill " + (authyEnabled ? "ok" : "warn");
+      }
+      if (startArea) startArea.classList.toggle("hidden", authyEnabled);
+      if (enrollArea) enrollArea.classList.add("hidden");
+      var loginAuthy = $("stepAuthy");
+      var loginEmail = $("stepEmail");
+      var recoveryButton = $("emailRecoveryBtn");
+      if (loginAuthy) loginAuthy.classList.toggle("hidden", !authyEnabled);
+      if (loginEmail) loginEmail.classList.toggle("hidden", authyEnabled);
+      if (recoveryButton) recoveryButton.classList.toggle("hidden", !authyEnabled);
+    } catch(e) {
+      authyEnabled = false;
+      var loginAuthyFallback = $("stepAuthy");
+      var loginEmailFallback = $("stepEmail");
+      var setupStatusFallback = $("authySetupStatus");
+      if (loginAuthyFallback) loginAuthyFallback.classList.add("hidden");
+      if (loginEmailFallback) loginEmailFallback.classList.remove("hidden");
+      if (setupStatusFallback) setupStatusFallback.textContent = "Could not check Authy status. Email recovery remains available.";
+    }
   }
   $("verifyAuthyBtn").addEventListener("click", async function() {
     clearBanner();
