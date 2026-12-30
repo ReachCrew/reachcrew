@@ -113,6 +113,7 @@
   .toolbar-actions{gap:6px}
   .toolbar-actions button{padding:7px 10px;font-size:12px}
   .toolbar-actions #prepareBtn{white-space:nowrap}
+  .toolbar-actions #verifyBatchBtn{display:none}
   #selectionCount{font-size:11px;white-space:nowrap}
   #prospectSummary{margin-top:5px!important}
   #dashView>.card:has(#prospectRows){padding:0;overflow:auto;border-radius:8px}
@@ -211,6 +212,7 @@
       </div>
       <div class="row" style="margin-top:12px;justify-content:flex-start"><button id="discoverBtn" class="primary">Find businesses</button><span id="discoverStatus" class="muted"></span></div>
       <p class="muted" style="font-size:12px;margin-bottom:0">Results come from Foursquare Places. Listings are unverified until checked against the business's official website. Missing contact details are never guessed.</p>
+      <div class="row" style="margin-top:10px;justify-content:flex-start"><button id="addAllDiscoveredBtn" class="ghost" disabled>Add all new results</button></div>
       <div id="discoverResults" style="margin-top:12px"></div>
     </div></details>
 
@@ -489,15 +491,19 @@
 
 
   var discoveredBusinesses=[];
+  function discoveryPayload(p) {
+    return {businessName:p.businessName,category:p.category,city:p.city,state:p.state,address:p.address,website:p.website,email:p.email,phone:p.phone,sourceUrl:p.sourceUrl,verificationStatus:"Needs checking",outreachStatus:"Not contacted",notes:"Found via Foursquare Places. Directory listing is unverified; confirm business identity, website, email and phone against official sources before outreach."};
+  }
   function renderDiscoverResults(){
     var target=$("discoverResults");
-    if(!discoveredBusinesses.length){target.innerHTML="";return;}
+    if(!discoveredBusinesses.length){target.innerHTML="";$("addAllDiscoveredBtn").disabled=true;return;}
     var rows=discoveredBusinesses.map(function(p,i){
       var contacts=[p.email,p.phone].filter(Boolean).join(" · ");
-      var status=p.alreadyAdded?'<span class="pill no">Already saved</span>':(p.email?'<span class="pill warn">Unverified directory data</span>':'<span class="pill warn">Unverified directory data</span>');
-      return '<div class="row" style="align-items:flex-start;justify-content:space-between;border-top:1px solid var(--line);padding:10px 0;gap:12px"><div style="min-width:0;flex:1"><strong>'+escapeHtml(p.businessName)+'</strong><div class="muted">'+escapeHtml([p.category,p.city,p.state].filter(Boolean).join(" · "))+'</div><div class="muted">'+escapeHtml(p.address||"Address not listed")+'</div><div class="muted">'+escapeHtml(contacts||"No public email or phone in directory")+'</div>'+(p.website?'<div><a href="'+escapeAttr(p.website)+'" target="_blank" rel="noopener">Official website listed</a></div>':'<div class="muted">Website not listed</div>')+'<div class="muted"><a href="'+escapeAttr(p.sourceUrl)+'" target="_blank" rel="noopener">View source listing</a></div>'+status+'</div><div>'+(p.alreadyAdded?'<button class="ghost" disabled>Saved</button>':'<button class="primary" data-save-discovery="'+i+'">Add to list</button>')+'</div></div>';
+      var status=p.alreadyAdded?'<span class="pill no">Already saved</span>':'<span class="pill warn">Unverified directory data</span>';
+      return '<div class="row" style="align-items:flex-start;justify-content:space-between;border-top:1px solid var(--line);padding:10px 0;gap:12px"><div style="min-width:0;flex:1"><strong>'+escapeHtml(p.businessName)+'</strong><div class="muted">'+escapeHtml([p.category,p.city,p.state].filter(Boolean).join(" · "))+'</div><div class="muted">'+escapeHtml(p.address||"Address not listed")+'</div><div class="muted">'+escapeHtml(contacts||"No public email or phone in directory")+'</div>'+(p.website?'<div><a href="'+escapeAttr(p.website)+'" target="_blank" rel="noopener">Website listed (not yet verified)</a></div>':'<div class="muted">Website not listed</div>')+'<div class="muted"><a href="'+escapeAttr(p.sourceUrl)+'" target="_blank" rel="noopener">View source listing</a></div>'+status+'</div><div>'+(p.alreadyAdded?'<button class="ghost" disabled>Saved</button>':'<button class="primary" data-save-discovery="'+i+'">Add to list</button>')+'</div></div>';
     }).join("");
-    target.innerHTML='<p class="muted">'+discoveredBusinesses.length+' directory listings found. Review them individually before saving.</p>'+rows;
+    target.innerHTML='<p class="muted">'+discoveredBusinesses.length+' listings found. Add individually or use Add all new results.</p>'+rows;
+    $("addAllDiscoveredBtn").disabled=!discoveredBusinesses.some(function(p){return !p.alreadyAdded;});
   }
   $("discoverBtn").addEventListener("click",async function(){
     var category=$("discoverCategory").value.trim(),location=$("discoverLocation").value.trim();
@@ -507,16 +513,30 @@
     catch(e){$("discoverStatus").textContent="";banner(e.message,"err");}
     finally{btn.disabled=false;}
   });
+  async function saveDiscoveryResults(list,button){
+    var fresh=list.filter(function(p){return !p.alreadyAdded;});
+    if(!fresh.length)return;
+    button.disabled=true;var saved=0,failed=0;
+    for(var i=0;i<fresh.length;i++){
+      button.textContent="Adding "+(i+1)+" of "+fresh.length+"…";
+      try{await api("/prospects",{method:"POST",body:discoveryPayload(fresh[i])});fresh[i].alreadyAdded=true;saved++;state.recentlyAdded.add(String(fresh[i].businessName||"").trim().toLowerCase());}
+      catch(e){failed++;}
+    }
+    persistRecentBusinesses();renderDiscoverResults();
+    await loadProspects();$("filterSelect").value="recent";renderProspects();
+    button.textContent="Add all new results";button.disabled=!discoveredBusinesses.some(function(p){return !p.alreadyAdded;});
+    banner(saved+" businesses added to your list"+(failed?", "+failed+" could not be added.":".")+" They are saved as unverified until the automatic check runs.",failed?"info":"ok");
+  }
+  $("addAllDiscoveredBtn").addEventListener("click",function(){saveDiscoveryResults(discoveredBusinesses,$("addAllDiscoveredBtn"));});
   $("discoverResults").addEventListener("click",async function(e){
     var btn=e.target.closest("[data-save-discovery]");if(!btn)return;
     var i=Number(btn.getAttribute("data-save-discovery")),p=discoveredBusinesses[i];if(!p||p.alreadyAdded)return;
     btn.disabled=true;btn.textContent="Saving…";
-    var payload={businessName:p.businessName,category:p.category,city:p.city,state:p.state,address:p.address,website:p.website,email:p.email,phone:p.phone,sourceUrl:p.sourceUrl,verificationStatus:"Needs checking",outreachStatus:"Not contacted",notes:"Found via Foursquare Places. Directory listing is unverified; confirm business identity, website, email and phone against official sources before outreach."};
-    try{var result=await api("/prospects",{method:"POST",body:payload});p.alreadyAdded=true;state.recentlyAdded.add(String(p.businessName||"").trim().toLowerCase());persistRecentBusinesses();renderDiscoverResults();await loadProspects();$("filterSelect").value="recent";renderProspects();banner(result.message||"Business added to the saved prospect list. It is marked New and available in the Recently added filter.","ok");}
+    try{await api("/prospects",{method:"POST",body:discoveryPayload(p)});p.alreadyAdded=true;state.recentlyAdded.add(String(p.businessName||"").trim().toLowerCase());persistRecentBusinesses();renderDiscoverResults();await loadProspects();$("filterSelect").value="recent";renderProspects();banner("Business added to your saved list. It will be checked automatically when you prepare emails.","ok");}
     catch(err){btn.disabled=false;btn.textContent="Add to list";banner(err.message,"err");}
   });
 
-  function eligibilityPill(prospect) {
+    function eligibilityPill(prospect) {
     if (prospect.eligible) return '<span class="pill ok">Eligible</span>';
     var reason = (prospect.reasons && prospect.reasons[0]) || "Not eligible";
     return '<span class="pill no" title="' + escapeAttr(prospect.reasons.join("; ")) + '">' + escapeHtml(reason) + "</span>";
@@ -608,10 +628,12 @@
 
   function updateSelectionUi() {
     var selectedProspects=state.prospects.filter(function(p){return state.selected.has(p.recordId);});
-    var selectedEligible=selectedProspects.length>0&&selectedProspects.every(function(p){return p.eligible;});
-    $("selectionCount").textContent = state.selected.size + " selected · " + selectedProspects.filter(function(p){return p.eligible;}).length + " email-eligible";
-    $("prepareBtn").disabled = state.selected.size === 0 || !selectedEligible || state.selected.size > MAX_BATCH;
-    $("prepareBtn").title = state.selected.size && !selectedEligible ? "Remove unverified or ineligible businesses before preparing emails." : "";
+    var readyCount=selectedProspects.filter(function(p){return p.eligible;}).length;
+    var needsCheck=selectedProspects.some(function(p){return !p.eligible && p.website;});
+    $("selectionCount").textContent = state.selected.size + " selected · " + readyCount + " ready";
+    $("prepareBtn").disabled = state.selected.size === 0 || state.selected.size > MAX_BATCH;
+    $("prepareBtn").textContent = needsCheck ? "Check & prepare" : "Prepare emails";
+    $("prepareBtn").title = state.selected.size > MAX_BATCH ? "Select up to 5 businesses at a time." : "Automatically check selected websites, then prepare drafts for businesses that pass.";
     $("verifyBatchBtn").disabled = state.selected.size === 0;
   }
 
@@ -665,14 +687,38 @@
   $("prepareBtn").addEventListener("click", async function () {
     clearBanner();
     var ids = Array.from(state.selected);
-    if (ids.length === 0) return;
-
+    if (!ids.length) return;
+    if (ids.length > MAX_BATCH) { banner("Select no more than 5 businesses at a time.", "err"); return; }
+    var btn = $("prepareBtn");
+    btn.disabled = true;
+    btn.textContent = "Checking selected…";
     try {
-      var data = await api("/drafts", { method: "POST", body: { recordIds: ids } });
+      var selected = state.prospects.filter(function(p){return state.selected.has(p.recordId);});
+      var toCheck = selected.filter(function(p){return !p.eligible && p.website;}).map(function(p){return p.recordId;});
+      for (var i=0; i<toCheck.length; i+=2) {
+        btn.textContent = "Checking " + Math.min(i+2,toCheck.length) + " of " + toCheck.length + "…";
+        await api("/verify-batch", {method:"POST", body:{recordIds:toCheck.slice(i,i+2)}});
+      }
+      if (toCheck.length) {
+        btn.textContent = "Preparing drafts…";
+        var latest = await api("/prospects");
+        state.prospects = latest.prospects || [];
+        renderProspects();
+      }
+      var readyIds = state.prospects.filter(function(p){return state.selected.has(p.recordId) && p.eligible;}).map(function(p){return p.recordId;});
+      var notReady = ids.length - readyIds.length;
+      if (!readyIds.length) {
+        banner("No selected businesses are ready to email yet. Check the reasons shown in the prospect list; businesses without a website or public email need review.", "err");
+        return;
+      }
+      var data = await api("/drafts", {method:"POST", body:{recordIds:readyIds}});
       state.drafts = data.drafts || [];
       renderDrafts();
+      banner(notReady ? (readyIds.length + " email drafts prepared. " + notReady + " selected businesses still need attention and were skipped.") : (state.drafts.length + " email drafts prepared. Review them before sending."), notReady ? "info" : "ok");
     } catch (e) {
       banner(e.message + (e.data && e.data.reasons ? " — " + e.data.reasons.join("; ") : ""), "err");
+    } finally {
+      updateSelectionUi();
     }
   });
 
