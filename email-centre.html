@@ -95,6 +95,46 @@
   header h1{font-size:17px}
   @media(max-width:820px){.wrap{padding:8px}#discoverCard .manage-grid{grid-template-columns:1fr}#searchInput{min-width:160px!important}#dashView>.card:has(#prospectRows) table{min-width:950px}}
 
+
+  /* Streamlined Email Centre workspace */
+  .compact-disclosure{padding:0!important;overflow:hidden}
+  .panel-summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 13px;cursor:pointer;font-size:13px;font-weight:650}
+  .panel-summary::-webkit-details-marker{display:none}
+  .panel-summary::after{content:"+";color:var(--muted);font-size:17px;font-weight:400}
+  details[open]>.panel-summary::after{content:"−"}
+  .summary-meta{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:11.5px;font-weight:500}
+  .panel-content{border-top:1px solid var(--line);padding:11px 13px}
+  #authySetupCard .panel-content>p:first-child{margin-top:0}
+  #discoverCard .panel-content{padding-top:10px}
+  #discoverCard .manage-grid{margin-top:0!important}
+  #discoverCard #discoverResults{max-height:320px}
+  #dashView>.card:has(#searchInput){padding:10px 12px}
+  #dashView>.card:has(#searchInput)>.row{align-items:center}
+  .toolbar-actions{gap:6px}
+  .toolbar-actions button{padding:7px 10px;font-size:12px}
+  .toolbar-actions #prepareBtn{white-space:nowrap}
+  #selectionCount{font-size:11px;white-space:nowrap}
+  #prospectSummary{margin-top:5px!important}
+  #dashView>.card:has(#prospectRows){padding:0;overflow:auto;border-radius:8px}
+  #dashView>.card:has(#prospectRows) table{min-width:1040px}
+  #prospectRows tr{height:40px}
+  #prospectRows td{padding:6px 8px}
+  .drafts-panel .panel-content{padding:10px 12px}
+  .drafts-panel .draft{padding:10px 12px;margin-bottom:8px}
+  .drafts-panel textarea{min-height:110px}
+  .drafts-panel .sticky-actions{position:sticky;bottom:0;margin-top:8px;padding:9px 0}
+  #manageCard{max-width:900px}
+  @media(max-width:900px){
+    .toolbar-actions{width:100%;justify-content:flex-start}
+    #dashView>.card:has(#searchInput)>.row{align-items:flex-start}
+    #searchInput{min-width:160px!important}
+    .summary-meta{font-size:10.5px}
+  }
+  @media(max-width:600px){
+    .panel-summary{padding:10px}
+    .toolbar-actions button{padding:7px 8px}
+    #prospectSummary{font-size:10.5px}
+  }
 </style>
 </head>
 <body>
@@ -146,11 +186,8 @@
   <!-- ================= DASHBOARD ================= -->
   <section id="dashView" class="hidden">
 
-    <div id="authySetupCard" class="card">
-      <div class="row" style="justify-content:space-between">
-        <div><h2 style="margin:0;font-size:15px">Authenticator login</h2><p id="authySetupStatus" class="muted">Checking setup…</p></div>
-        <span id="authySetupBadge" class="pill warn">Not enabled</span>
-      </div>
+    <details id="authySetupCard" class="card compact-disclosure"><summary class="panel-summary"><span>Account security</span><span class="summary-meta">Authenticator login <span id="authySetupBadge" class="pill warn">Not enabled</span></span></summary><div class="panel-content">
+      <p id="authySetupStatus" class="muted">Checking setup…</p>
       <div id="authyStartArea" style="margin-top:8px"><button id="startAuthySetupBtn" class="primary">Set up Authy</button><p class="muted">This replaces routine email sign-in codes. InboxMail remains available for business outreach and as a login recovery option.</p></div>
       <div id="authyEnrollArea" class="hidden" style="margin-top:10px">
         <p><strong>1. Add this account in Authy</strong></p>
@@ -162,15 +199,12 @@
         <div class="row" style="margin-top:10px"><button id="confirmAuthySetupBtn" class="primary">Confirm and enable Authy</button></div>
         <p class="muted">Keep your Authy account backed up. Do not share the secret key or your six-digit codes with anyone.</p>
       </div>
-    </div>
+    </div></details>
 
 
     
-    <div id="discoverCard" class="card">
-      <div class="row" style="justify-content:space-between">
-        <div><h2 style="margin:0;font-size:17px">Find new businesses</h2><p class="muted" style="margin:5px 0 0">Find fresh prospects to add to your outreach list. No business name needed.</p></div>
-        <span class="pill">Business discovery</span>
-      </div>
+    <details id="discoverCard" class="card compact-disclosure"><summary class="panel-summary"><span>Find new businesses</span><span class="summary-meta">Search public listings</span></summary><div class="panel-content">
+      <p class="muted" style="margin:0 0 8px">Find fresh prospects to add to your outreach list. No business name needed.</p>
       <div class="manage-grid" style="margin-top:14px">
         <div><label for="discoverCategory">Business type</label><input id="discoverCategory" type="text" placeholder="e.g. restaurants, plumbers, beauty salons" value="restaurants"></div>
         <div><label for="discoverLocation">City and state</label><input id="discoverLocation" type="text" placeholder="e.g. Austin, TX"></div>
@@ -178,7 +212,7 @@
       <div class="row" style="margin-top:12px;justify-content:flex-start"><button id="discoverBtn" class="primary">Find businesses</button><span id="discoverStatus" class="muted"></span></div>
       <p class="muted" style="font-size:12px;margin-bottom:0">Results come from Foursquare Places. Listings are unverified until checked against the business's official website. Missing contact details are never guessed.</p>
       <div id="discoverResults" style="margin-top:12px"></div>
-    </div>
+    </div></details>
 
 <div class="card">
       <div class="row" style="justify-content:space-between">
@@ -191,9 +225,11 @@
             <option value="recent">Recently added</option>
           </select>
         </div>
-        <div class="row">
-          <button id="verifyBatchBtn" class="ghost" disabled>Verify selected</button>
-          <button id="reloadBtn" class="ghost">Reload</button>
+        <div class="row toolbar-actions">
+          <span id="selectionCount" class="muted">0 selected</span>
+          <button id="verifyBatchBtn" class="ghost" disabled>Verify</button>
+          <button id="prepareBtn" class="primary" disabled>Prepare emails</button>
+          <button id="reloadBtn" class="ghost" title="Reload prospects">↻</button>
           <button id="addProspectBtn" class="primary">+ Add business</button>
         </div>
       </div>
@@ -235,20 +271,16 @@
         <div class="full"><label for="mNotes">Research / outreach notes</label><textarea id="mNotes" rows="3"></textarea></div>
       </div><div class="manage-actions"><button type="button" id="cancelManageBtn" class="ghost">Cancel</button><button type="submit" id="saveProspectBtn" class="primary">Save business</button></div></form>
     </div>
-    <div class="card">
-      <div class="row" style="justify-content:space-between">
-        <h2 style="margin:0;font-size:16px">Email preparation</h2>
-        <span id="selectionCount" class="muted">0 of 5 selected</span>
+    <details id="draftsPanel" class="card compact-disclosure drafts-panel">
+      <summary class="panel-summary"><span>Email drafts</span><span class="summary-meta">Review before sending</span></summary>
+      <div class="panel-content">
+        <div id="draftsArea"></div>
+        <div id="sendActions" class="sticky-actions hidden">
+          <button id="cancelSendBtn" class="ghost">Cancel</button>
+          <button id="sendBtn" class="danger">Confirm and send batch</button>
+        </div>
       </div>
-      <div class="row" style="margin-top:12px">
-        <button id="prepareBtn" class="primary" disabled>Prepare emails for selected</button>
-      </div>
-      <div id="draftsArea" style="margin-top:16px"></div>
-      <div id="sendActions" class="sticky-actions hidden">
-        <button id="cancelSendBtn" class="ghost">Cancel</button>
-        <button id="sendBtn" class="danger">Confirm and send batch</button>
-      </div>
-    </div>
+    </details>
 
     <div id="resultsArea"></div>
   </section>
@@ -658,6 +690,7 @@
 
     $("draftsArea").innerHTML = html;
     $("sendActions").classList.toggle("hidden", state.drafts.length === 0);
+    $("draftsPanel").open = state.drafts.length > 0;
 
     Array.prototype.forEach.call($("draftsArea").querySelectorAll("[data-field]"), function (el) {
       el.addEventListener("input", function () {
