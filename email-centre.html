@@ -230,7 +230,7 @@
         <div class="row toolbar-actions">
           <label for="batchSize" style="margin:0">Batch</label>
           <select id="batchSize" aria-label="Businesses per email batch" style="width:76px">
-            <option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5" selected>5</option>
+            <option value="5" selected>5</option><option value="10">10</option><option value="15">15</option><option value="20">20</option><option value="25">25</option>
           </select>
           <button id="selectReadyBtn" class="ghost">Select ready</button>
           <button id="clearSelectionBtn" class="ghost" disabled>Clear</button>
@@ -309,7 +309,7 @@
   // Point this at the Worker that serves /email-centre/api/*
   var API_BASE = "/email-centre/api";
 
-  var MAX_BATCH = 5;
+  var MAX_BATCH = 25;
 
   var state = {
     csrf: null,
@@ -826,33 +826,62 @@
   $("sendBtn").addEventListener("click", async function () {
     if (state.drafts.length === 0) return;
 
+    var total = state.drafts.length;
     var confirmed = window.confirm(
-      "Send " + state.drafts.length + " email(s) now?\n\n" +
-      "This will contact real businesses and update Airtable. This cannot be undone."
+      "Send " + total + " email(s) now?\n\n" +
+      "They will be processed in smaller groups of up to 5 to respect the email service limit. " +
+      "The system will stop if the provider reports a problem. This contacts real businesses and updates Airtable."
     );
     if (!confirmed) return;
 
     clearBanner();
     $("sendBtn").disabled = true;
+    var allResults = [];
+    var processed = 0;
+    var testMode = false;
+    var stopped = false;
 
     try {
-      var data = await api("/send", {
-        method: "POST",
-        body: {
-          confirm: true,
-          messages: state.drafts.map(function (d) {
-            return { recordId: d.recordId, subject: d.subject, text: d.text };
-          })
+      while (processed < total) {
+        var chunk = state.drafts.slice(processed, processed + 5);
+        var data = await api("/send", {
+          method: "POST",
+          body: {
+            confirm: true,
+            messages: chunk.map(function (d) {
+              return { recordId: d.recordId, subject: d.subject, text: d.text };
+            })
+          }
+        });
+        testMode = testMode || data.testMode === true;
+        var results = data.results || [];
+        allResults = allResults.concat(results);
+        processed += chunk.length;
+
+        var hasProblem = results.some(function (r) {
+          return ["failed", "outcome_unknown", "rejected"].indexOf(r.status) !== -1;
+        });
+        if (hasProblem) { stopped = true; break; }
+
+        if (processed < total) {
+          banner("Processed " + processed + " of " + total + ". Continuing with the next group…", "info");
+          await new Promise(function (resolve) { setTimeout(resolve, 1500); });
         }
-      });
-      renderResults(data);
-      state.drafts = [];
-      $("draftsArea").innerHTML = "";
-      $("sendActions").classList.add("hidden");
-      state.selected.clear();
-      await loadProspects();
+      }
+
+      state.drafts = state.drafts.slice(processed);
+      renderDrafts();
+      renderResults({ results: allResults, testMode: testMode });
+      if (state.drafts.length === 0) {
+        state.selected.clear();
+        $("sendActions").classList.add("hidden");
+        await loadProspects();
+        banner("Finished processing " + processed + " emails.", "ok");
+      } else {
+        banner("Stopped after " + processed + " of " + total + ". " + state.drafts.length + " emails remain in the draft list. Review the results before continuing.", "warn");
+      }
     } catch (e) {
-      banner(e.message, "err");
+      banner(e.message + " Any unsent drafts have been kept. Check results before retrying.", "err");
     } finally {
       $("sendBtn").disabled = false;
     }
