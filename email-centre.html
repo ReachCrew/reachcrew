@@ -228,6 +228,12 @@
           </select>
         </div>
         <div class="row toolbar-actions">
+          <label for="batchSize" style="margin:0">Batch</label>
+          <select id="batchSize" aria-label="Businesses per email batch" style="width:76px">
+            <option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5" selected>5</option>
+          </select>
+          <button id="selectReadyBtn" class="ghost">Select ready</button>
+          <button id="clearSelectionBtn" class="ghost" disabled>Clear</button>
           <span id="selectionCount" class="muted">0 selected</span>
           <button id="verifyBatchBtn" class="ghost" disabled>Verify</button>
           <button id="prepareBtn" class="primary" disabled>Prepare emails</button>
@@ -614,9 +620,9 @@
   function onSelect(event) {
     var id = event.target.getAttribute("data-id");
     if (event.target.checked) {
-      if (state.selected.size >= 10) {
+      if (state.selected.size >= batchSize) {
         event.target.checked = false;
-        banner("You can select at most 10 prospects per verification batch.", "err");
+        banner("This batch is set to " + batchSize + ". Increase the batch size to select more businesses.", "info");
         return;
       }
       state.selected.add(id);
@@ -630,12 +636,44 @@
     var selectedProspects=state.prospects.filter(function(p){return state.selected.has(p.recordId);});
     var readyCount=selectedProspects.filter(function(p){return p.eligible;}).length;
     var needsCheck=selectedProspects.some(function(p){return !p.eligible && p.website;});
-    $("selectionCount").textContent = state.selected.size + " selected · " + readyCount + " ready";
-    $("prepareBtn").disabled = state.selected.size === 0 || state.selected.size > MAX_BATCH;
+    $("selectionCount").textContent = state.selected.size + " / " + batchSize + " selected · " + readyCount + " ready";
+    $("prepareBtn").disabled = state.selected.size === 0 || state.selected.size > batchSize;
     $("prepareBtn").textContent = needsCheck ? "Check & prepare" : "Prepare emails";
-    $("prepareBtn").title = state.selected.size > MAX_BATCH ? "Select up to 5 businesses at a time." : "Automatically check selected websites, then prepare drafts for businesses that pass.";
+    $("prepareBtn").title = "Prepare up to " + batchSize + " selected emails. Businesses must pass the eligibility checks.";
     $("verifyBatchBtn").disabled = state.selected.size === 0;
+    $("clearSelectionBtn").disabled = state.selected.size === 0;
+    $("selectReadyBtn").disabled = state.selected.size >= batchSize;
   }
+
+  $("batchSize").addEventListener("change", function () {
+    batchSize = Math.max(1, Math.min(MAX_BATCH, Number($("batchSize").value) || 5));
+    while (state.selected.size > batchSize) state.selected.delete(Array.from(state.selected).pop());
+    renderProspects();
+    updateSelectionUi();
+  });
+
+  $("selectReadyBtn").addEventListener("click", function () {
+    var search = $("searchInput").value.trim().toLowerCase();
+    var filter = $("filterSelect").value;
+    var visible = state.prospects.filter(function (p) {
+      if (filter === "eligible" && !p.eligible) return false;
+      if (filter === "ineligible" && p.eligible) return false;
+      if (filter === "recent" && !state.recentlyAdded.has(String(p.businessName||"").trim().toLowerCase())) return false;
+      if (search && [p.businessName,p.category,p.city,p.state,p.email,p.website].join(" ").toLowerCase().indexOf(search) === -1) return false;
+      return p.eligible;
+    });
+    state.selected.clear();
+    visible.slice(0, batchSize).forEach(function (p) { state.selected.add(p.recordId); });
+    renderProspects();
+    updateSelectionUi();
+    banner(state.selected.size ? state.selected.size + " eligible businesses selected for this batch." : "No eligible businesses in the current view.", "info");
+  });
+
+  $("clearSelectionBtn").addEventListener("click", function () {
+    state.selected.clear();
+    renderProspects();
+    updateSelectionUi();
+  });
 
   async function loadProspects() {
     clearBanner();
@@ -688,7 +726,7 @@
     clearBanner();
     var ids = Array.from(state.selected);
     if (!ids.length) return;
-    if (ids.length > MAX_BATCH) { banner("Select no more than 5 businesses at a time.", "err"); return; }
+    if (ids.length > batchSize) { banner("This batch is set to " + batchSize + " businesses. Reduce your selection or increase the batch size.", "err"); return; }
     var btn = $("prepareBtn");
     btn.disabled = true;
     btn.textContent = "Checking selected…";
@@ -806,8 +844,16 @@
         "</tr>";
     }).join("");
 
-    $("resultsArea").innerHTML = '<div class="card"><h2 style="margin-top:0;font-size:16px">Send results</h2>' +
-      (data.testMode ? '<div class="banner info">Test mode is ON — no emails were sent and Airtable was not modified.</div>' : "") +
+    var outcomes = data.results || [];
+    var accepted = outcomes.filter(function (r) { return r.status === "accepted"; }).length;
+    var simulated = outcomes.filter(function (r) { return r.status === "simulated"; }).length;
+    var failed = outcomes.length - accepted - simulated;
+    var progressText = data.testMode
+      ? "Test run: " + simulated + " simulated · no emails sent"
+      : accepted + " accepted by the email provider · " + failed + " not sent";
+    $("resultsArea").innerHTML = '<div class="card"><h2 style="margin-top:0;font-size:16px">Batch results</h2>' +
+      '<p class="muted">' + escapeHtml(progressText) + '</p>' +
+      (data.testMode ? '<div class="banner info">Test mode is ON — no emails were sent and Airtable was not modified.</div>' : "
       "<table><thead><tr><th>Business</th><th>Recipient</th><th>Status</th><th>Reason</th><th>Airtable</th><th>Note</th></tr></thead>" +
       "<tbody>" + rows + "</tbody></table></div>";
   }
