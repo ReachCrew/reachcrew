@@ -768,7 +768,7 @@
   });
 
   function personaliseTemplate(value, businessName) {
-    return String(value || "").replace(/\\[Business name\\]/gi, businessName || "there");
+    return String(value || "").replace(/\[Business name\]/gi, businessName || "there");
   }
 
   function renderDrafts() {
