@@ -282,6 +282,13 @@
     <details id="draftsPanel" class="card compact-disclosure drafts-panel">
       <summary class="panel-summary"><span>Email drafts</span><span class="summary-meta">Review before sending</span></summary>
       <div class="panel-content">
+        <div class="card" style="margin:0 0 12px;padding:12px;background:#f8fafc">
+          <h3 style="margin:0 0 5px;font-size:14px">Main email template</h3>
+          <p class="muted" style="margin:0 0 9px">Write the core message once, then apply it to every business in this batch. You can still personalise any individual email below.</p>
+          <label for="bulkSubject">Subject for this batch</label><input id="bulkSubject" type="text" placeholder="A quick idea to help [Business name] reach more customers">
+          <label for="bulkBody" style="margin-top:9px">Message for this batch</label><textarea id="bulkBody" rows="7" style="min-height:150px" placeholder="Hello [Business name],&#10;&#10;I’m reaching out from ReachCrew..."></textarea>
+          <div class="row" style="justify-content:space-between;margin-top:9px"><span class="muted">Use [Business name] where you want each business name inserted.</span><button id="applyTemplateBtn" class="ghost" type="button">Apply to all emails</button></div>
+        </div>
         <div id="draftsArea"></div>
         <div id="sendActions" class="sticky-actions hidden">
           <button id="cancelSendBtn" class="ghost">Cancel</button>
@@ -594,7 +601,7 @@
     });
 
     $("prospectSummary").textContent =
-      state.prospects.length + " prospects · " + state.recentlyAdded.size + " added this session · "
+      state.prospects.length + " prospects · " + state.recentlyAdded.size + " added this session · " +
       state.prospects.filter(function (p) { return p.verificationStatus === "Verified – official source"; }).length + " verified · " +
       state.prospects.filter(function (p) { return !p.verificationStatus || p.verificationStatus === "Needs checking" || p.verificationStatus === "Partially verified"; }).length + " needing review · " +
       state.prospects.filter(function (p) { return p.eligible; }).length + " outreach-ready · showing " + rows.length;
@@ -760,14 +767,21 @@
     }
   });
 
+  function personaliseTemplate(value, businessName) {
+    return String(value || "").replace(/\\[Business name\\]/gi, businessName || "there");
+  }
+
   function renderDrafts() {
+    var first = state.drafts[0] || {};
+    $("bulkSubject").value = first.subject || "";
+    $("bulkBody").value = first.text || "";
     var html = state.drafts.map(function (draft, index) {
       return '<div class="draft">' +
         "<h4>" + escapeHtml(draft.businessName) + " &lt;" + escapeHtml(draft.email) + "&gt;</h4>" +
         '<label>Subject</label><input type="text" data-field="subject" data-index="' + index + '" value="' + escapeAttr(draft.subject) + '" />' +
-        '<label style="margin-top:10px">Body</label><textarea data-field="text" data-index="' + index + '">' + escapeHtml(draft.text) + "</textarea>" +
-        '<details style="margin-top:8px"><summary class="muted">Preview</summary>' +
-          '<div style="white-space:pre-wrap;font-size:13px;margin-top:8px">' + escapeHtml(draft.text) + "</div>" +
+        '<label style="margin-top:10px">Message</label><textarea data-field="text" data-index="' + index + '">' + escapeHtml(draft.text) + "</textarea>" +
+        '<details style="margin-top:8px"><summary class="muted">Preview this email</summary>' +
+          '<div data-preview="' + index + '" style="white-space:pre-wrap;font-size:13px;margin-top:8px">' + escapeHtml(draft.text) + "</div>" +
         "</details>" +
         "</div>";
     }).join("");
@@ -781,9 +795,24 @@
         var index = Number(el.getAttribute("data-index"));
         var field = el.getAttribute("data-field");
         state.drafts[index][field] = el.value;
+        var preview = $("draftsArea").querySelector('[data-preview="' + index + '"]');
+        if (preview && field === "text") preview.textContent = el.value;
       });
     });
   }
+
+  $("applyTemplateBtn").addEventListener("click", function () {
+    if (!state.drafts.length) return;
+    var subject = $("bulkSubject").value.trim();
+    var body = $("bulkBody").value.trim();
+    if (!subject || !body) { banner("Add both a subject and message before applying the template.", "err"); return; }
+    state.drafts.forEach(function (draft) {
+      draft.subject = personaliseTemplate(subject, draft.businessName);
+      draft.text = personaliseTemplate(body, draft.businessName);
+    });
+    renderDrafts();
+    banner("Main template applied to all " + state.drafts.length + " emails. Review each one before sending.", "ok");
+  });
 
   $("cancelSendBtn").addEventListener("click", function () {
     state.drafts = [];
