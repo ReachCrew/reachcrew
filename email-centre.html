@@ -850,7 +850,7 @@
     var total = state.drafts.length;
     var confirmed = window.confirm(
       "Send " + total + " email(s) now?\n\n" +
-      "They will be processed in smaller groups of up to 5 to respect the email service limit. " +
+      "They will be processed in smaller groups of up to 25 to respect the email service limit. " +
       "The system will stop if the provider reports a problem. This contacts real businesses and updates Airtable."
     );
     if (!confirmed) return;
@@ -864,7 +864,7 @@
 
     try {
       while (processed < total) {
-        var chunk = state.drafts.slice(processed, processed + 5);
+        var chunk = state.drafts.slice(processed, processed + 25);
         var data = await api("/send", {
           method: "POST",
           body: {
