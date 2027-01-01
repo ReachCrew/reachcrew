@@ -853,7 +853,7 @@
       : accepted + " accepted by the email provider · " + failed + " not sent";
     $("resultsArea").innerHTML = '<div class="card"><h2 style="margin-top:0;font-size:16px">Batch results</h2>' +
       '<p class="muted">' + escapeHtml(progressText) + '</p>' +
-      (data.testMode ? '<div class="banner info">Test mode is ON — no emails were sent and Airtable was not modified.</div>' : "
+      (data.testMode ? '<div class="banner info">Test mode is ON — no emails were sent and Airtable was not modified.</div>' : "") +
       "<table><thead><tr><th>Business</th><th>Recipient</th><th>Status</th><th>Reason</th><th>Airtable</th><th>Note</th></tr></thead>" +
       "<tbody>" + rows + "</tbody></table></div>";
   }
