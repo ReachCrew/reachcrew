@@ -11,6 +11,9 @@
   header { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:14px 22px; background:#fff; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:10; }
   header h1 { font-size:17px; margin:0; }
   .wrap { max-width:1180px; margin:0 auto; padding:22px; }
+  .verification-results-anchor { scroll-margin-top:82px; }
+  .verification-results-anchor:empty { display:none; }
+  .verification-results-anchor .card { border-left:4px solid var(--accent); }
   .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:18px; margin-bottom:18px; }
   label { display:block; font-size:13px; font-weight:600; margin-bottom:5px; }
   input[type=text], input[type=email], input[type=search], textarea, select { width:100%; padding:9px 11px; border:1px solid var(--line); border-radius:7px; font:inherit; background:#fff; }
@@ -150,6 +153,7 @@
 <div class="wrap">
 
   <div id="banner" class="banner hidden"></div>
+  <div id="resultsArea" class="verification-results-anchor" aria-live="polite"></div>
 
   <!-- ================= LOGIN ================= -->
   <section id="loginView" class="card">
@@ -296,7 +300,6 @@
       </div>
     </details>
 
-    <div id="resultsArea"></div>
   </section>
 
 </div>
@@ -731,11 +734,15 @@
           '">' + escapeHtml(x.status || "Needs checking") + '</span><div class="muted">' +
           escapeHtml(x.reason || "No diagnostic was returned.") + '</div></div>';
       }).join("");
-      $("resultsArea").innerHTML = '<div class="card"><h2 style="margin-top:0">Verification results</h2><p class="muted">' +
+      $("resultsArea").innerHTML = '<div class="card"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><h2 style="margin:0 0 6px">Latest verification results</h2><p class="muted" style="margin:0">' +
         counts.verified + ' verified · ' + counts.partial + ' partially verified · ' + counts.review +
-        ' needing review</p>' + details + '</div>';
-      banner("Website checks finished: " + counts.verified + " verified, " + counts.partial +
-        " partially verified, " + counts.review + " needing review. See the reason for each business below.", "info");
+        ' needing review</p></div><button type="button" class="ghost" id="dismissVerificationResults">Dismiss</button></div>' +
+        '<div style="margin-top:10px">' + details + '</div></div>';
+      $("dismissVerificationResults").addEventListener("click", function () {
+        $("resultsArea").innerHTML = "";
+      });
+      $("resultsArea").scrollIntoView({ behavior: "smooth", block: "start" });
+      banner("Website checks finished. Your results are now shown at the top of the page.", "ok");
     } catch (e) {
       banner(e.message || "The verification batch could not complete.", "err");
     } finally {
